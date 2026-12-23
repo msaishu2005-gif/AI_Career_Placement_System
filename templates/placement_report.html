@@ -1,0 +1,65 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Placement Dashboard & Reports</title>
+
+    <link rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<header>
+    <h1>Placement Dashboard & Reports</h1>
+</header>
+
+<div class="container">
+
+    <h2>Student Placement Report</h2>
+
+    <table>
+        <tr>
+            <th>Student Name</th>
+            <th>CGPA</th>
+            <th>Percentage</th>
+            <th>Backlogs</th>
+            <th>Eligibility</th>
+        </tr>
+
+        {% for student in reports %}
+        <tr>
+            <td>{{ student.name }}</td>
+            <td>{{ student.cgpa }}</td>
+            <td>{{ student.percentage }}%</td>
+            <td>{{ student.backlogs }}</td>
+            <td>
+                {% if student.eligible %}
+                    <span style="color:green;">
+                        Eligible
+                    </span>
+                {% else %}
+                    <span style="color:red;">
+                        Not Eligible
+                    </span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+
+    </table>
+
+    <br>
+
+    <a href="/download-placement-report" class="btn">
+        Download CSV Report
+    </a>
+
+    <a href="/dashboard" class="btn">
+        Back to Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>

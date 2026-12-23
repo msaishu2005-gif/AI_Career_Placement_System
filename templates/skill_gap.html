@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Skill Gap Analysis</title>
+    <link rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<header>
+    <h1>Skill Gap Analysis</h1>
+</header>
+
+<div class="container">
+
+    <h2>Analyze Your Skills</h2>
+
+    <form method="POST">
+
+        <p>Select Student</p>
+
+        <select name="student_id" required>
+            <option value="">Select Student</option>
+
+            {% for student in students %}
+            <option value="{{ student.id }}"
+                {% if selected_student and selected_student.id == student.id %}
+                    selected
+                {% endif %}>
+                {{ student.name }} - {{ student.email }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <p>Select Career</p>
+
+        <select name="career" required>
+            <option value="">Select Career</option>
+
+            {% for career in careers %}
+            <option value="{{ career }}"
+                {% if selected_career == career %}
+                    selected
+                {% endif %}>
+                {{ career }}
+            </option>
+            {% endfor %}
+        </select>
+
+        <br><br>
+
+        <button type="submit" class="btn">
+            Analyze Skill Gap
+        </button>
+
+    </form>
+
+    {% if analysis %}
+
+        <h2>Skill Gap Results for {{ selected_student.name }}</h2>
+        <h3>Selected Career: {{ selected_career }}</h3>
+
+        <h3>Required Skills</h3>
+        {% for skill in analysis.required_skills %}
+            <p>{{ skill }}</p>
+        {% endfor %}
+
+        <h3>Matched Skills</h3>
+        {% if analysis.matched_skills %}
+            {% for skill in analysis.matched_skills %}
+                <p style="color:green;">✓ {{ skill }}</p>
+            {% endfor %}
+        {% else %}
+            <p>No matching skills found.</p>
+        {% endif %}
+
+        <h3>Missing Skills</h3>
+        {% if analysis.missing_skills %}
+            {% for skill in analysis.missing_skills %}
+                <p style="color:red;">✗ {{ skill }}</p>
+            {% endfor %}
+        {% else %}
+            <p>All required skills are available!</p>
+        {% endif %}
+
+    {% endif %}
+
+    <br>
+
+    <a href="/recommend" class="btn">Career Recommendation</a>
+    <a href="/learning" class="btn">
+        Skill Development Resources
+    </a>
+    <a href="/dashboard" class="btn">Back to Dashboard</a>
+
+</div>
+
+</body>
+</html>

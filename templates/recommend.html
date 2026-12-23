@@ -1,0 +1,92 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AI Career Recommendation</title>
+
+    <link rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<header>
+    <h1>AI Career Recommendation</h1>
+</header>
+
+<div class="container">
+
+    <h2>Find Your Suitable Career</h2>
+
+    <form method="POST">
+
+        <p>Select Student</p>
+
+        <select name="student_id" required>
+
+            <option value="">Select Student</option>
+
+            {% for student in students %}
+
+            <option value="{{ student.id }}"
+                {% if selected_student and selected_student.id == student.id %}
+                    selected
+                {% endif %}>
+
+                {{ student.name }} - {{ student.email }}
+
+            </option>
+
+            {% endfor %}
+
+        </select>
+
+        <br><br>
+
+        <button type="submit" class="btn">
+            Get Career Recommendation
+        </button>
+
+    </form>
+
+
+    {% if selected_student %}
+
+        <h2>
+            Recommended Careers for {{ selected_student.name }}
+        </h2>
+
+        {% if recommendations %}
+
+            {% for item in recommendations %}
+
+                <p>
+                    <strong>{{ item.career }}</strong>
+                    <br>
+
+                    Similarity Score:
+                    {{ "%.2f"|format(item.similarity * 100) }}%
+
+                </p>
+
+            {% endfor %}
+
+        {% else %}
+
+            <p>No suitable career recommendations found.</p>
+
+        {% endif %}
+
+    {% endif %}
+
+
+    <br>
+
+    <a href="/dashboard" class="btn">
+        Back to Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>

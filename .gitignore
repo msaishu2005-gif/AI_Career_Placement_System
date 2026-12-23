@@ -1,0 +1,9 @@
+
+venv/
+__pycache__/
+*.pyc
+students.db
+*.db
+.env
+.vscode/
+update_percentage.py

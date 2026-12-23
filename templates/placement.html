@@ -1,0 +1,70 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Placement Eligibility Prediction</title>
+
+    <link rel="stylesheet"
+    href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+<header>
+    <h1>Placement Eligibility Prediction</h1>
+</header>
+
+<div class="container">
+
+    <h2>Check Placement Eligibility</h2>
+
+    <form method="POST">
+
+        <p>Select Student</p>
+
+        <select name="student_id" required>
+            <option value="">Select Student</option>
+
+            {% for student in students %}
+            <option value="{{ student.id }}"
+                {% if selected_student and selected_student.id == student.id %}
+                    selected
+                {% endif %}>
+                {{ student.name }} - {{ student.email }}
+            </option>
+            {% endfor %}
+
+        </select>
+
+        <br><br>
+
+        <button type="submit" class="btn">
+            Check Eligibility
+        </button>
+
+    </form>
+
+    {% if result %}
+
+        <h2>Placement Eligibility Result</h2>
+
+        <h3>{{ selected_student.name }}</h3>
+
+        <p>CGPA: {{ result.cgpa }}</p>
+        <p>Percentage: {{ result.percentage }}%</p>
+        <p>Backlogs: {{ result.backlogs }}</p>
+
+        <h3>{{ result.message }}</h3>
+
+    {% endif %}
+
+    <br>
+
+    <a href="/dashboard" class="btn">
+        Back to Dashboard
+    </a>
+
+</div>
+
+</body>
+</html>
