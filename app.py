@@ -1,8 +1,17 @@
 
-from flask import Flask, render_template, request, redirect, url_for, make_response
+import os
 import csv
 import io
 import sqlite3
+
+from flask import (
+    Flask,
+    render_template,
+    request,
+    redirect,
+    url_for,
+    make_response
+)
 
 from recommender import (
     recommend_career,
@@ -12,17 +21,20 @@ from recommender import (
 
 app = Flask(__name__)
 
+# Database path
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DATABASE = os.path.join(BASE_DIR, "students.db")
 
-# Database Connection
+
+# Database connection
 def get_db_connection():
-    conn = sqlite3.connect("students.db")
+    conn = sqlite3.connect(DATABASE, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
 
 
-# Create Database Tables
+# Create database tables
 def create_table():
-
     conn = get_db_connection()
 
     conn.execute("""
@@ -53,28 +65,31 @@ def create_table():
     conn.close()
 
 
-# Home Page
+# Ensure tables exist before handling requests
+create_table()
+
+
+# Home page
 @app.route("/")
 def home():
-
     return render_template("index.html")
 
 
-# Student Registration
+# Student registration
 @app.route("/register", methods=["GET", "POST"])
 def register():
-
     if request.method == "POST":
+        name = request.form.get("name", "").strip()
+        email = request.form.get("email", "").strip()
+        department = request.form.get("department", "").strip()
+        year = request.form.get("year", "").strip()
+        skills = request.form.get("skills", "").strip()
+        interests = request.form.get("interests", "").strip()
 
-        name = request.form["name"].strip()
-        email = request.form["email"].strip()
-        department = request.form["department"].strip()
-        year = request.form["year"]
-        skills = request.form["skills"].strip()
-        interests = request.form["interests"].strip()
+        if not all([name, email, department, year, skills, interests]):
+            return "Please fill in all fields.", 400
 
         conn = get_db_connection()
-
         conn.execute("""
             INSERT INTO students
             (name, email, department, year, skills, interests)
@@ -84,18 +99,14 @@ def register():
         conn.commit()
         conn.close()
 
-        return render_template(
-            "register.html",
-            success="Student Registered Successfully!"
-        )
+        return redirect(url_for("dashboard"))
 
     return render_template("register.html")
 
 
-# Student Dashboard
+# Dashboard
 @app.route("/dashboard")
 def dashboard():
-
     conn = get_db_connection()
 
     students = conn.execute("""
@@ -105,359 +116,297 @@ def dashboard():
             academic_performance.cgpa,
             academic_performance.percentage,
             academic_performance.backlogs
-
         FROM students
-
         LEFT JOIN academic_performance
         ON students.id = academic_performance.student_id
-
         ORDER BY students.id DESC
     """).fetchall()
 
     conn.close()
 
-    return render_template(
-        "dashboard.html",
-        students=students
-    )
+    return render_template("dashboard.html", students=students)
 
 
-# Academic Performance
+# Academic performance
 @app.route("/academic", methods=["GET", "POST"])
 def academic():
-
     conn = get_db_connection()
 
     if request.method == "POST":
+        student_id = request.form.get("student_id")
+        semester = request.form.get("semester")
+        cgpa = request.form.get("cgpa")
+        percentage = request.form.get("percentage")
+        backlogs = request.form.get("backlogs")
+
+        if not all([student_id, semester, cgpa, percentage, backlogs]):
+            conn.close()
+            return "Please fill in all fields.", 400
 
         try:
-            student_id = int(request.form["student_id"])
-            semester = request.form["semester"]
-            cgpa = float(request.form["cgpa"])
-            percentage = float(request.form["percentage"])
-            backlogs = int(request.form["backlogs"])
+            cgpa = float(cgpa)
+            percentage = float(percentage)
+            backlogs = int(backlogs)
+            student_id = int(student_id)
 
-        except (ValueError, TypeError):
+            if not 0 <= cgpa <= 10:
+                raise ValueError("CGPA must be between 0 and 10.")
 
-            students = conn.execute(
-                "SELECT * FROM students"
-            ).fetchall()
+            if not 0 <= percentage <= 100:
+                raise ValueError("Percentage must be between 0 and 100.")
 
+            if backlogs < 0:
+                raise ValueError("Backlogs cannot be negative.")
+
+            conn.execute("""
+                INSERT INTO academic_performance
+                (student_id, semester, cgpa, percentage, backlogs)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(student_id) DO UPDATE SET
+                    semester = excluded.semester,
+                    cgpa = excluded.cgpa,
+                    percentage = excluded.percentage,
+                    backlogs = excluded.backlogs
+            """, (student_id, semester, cgpa, percentage, backlogs))
+
+            conn.commit()
             conn.close()
 
-            return render_template(
-                "academic.html",
-                students=students,
-                error="Please enter valid academic details."
-            )
+            return redirect(url_for("dashboard"))
 
-        if not (
-            0 <= cgpa <= 10
-            and 0 <= percentage <= 100
-            and backlogs >= 0
-        ):
-
-            students = conn.execute(
-                "SELECT * FROM students"
-            ).fetchall()
-
+        except (ValueError, sqlite3.Error) as error:
             conn.close()
+            return f"Error saving academic details: {error}", 400
 
-            return render_template(
-                "academic.html",
-                students=students,
-                error="Enter valid academic details."
-            )
-
-        student = conn.execute(
-            "SELECT id FROM students WHERE id = ?",
-            (student_id,)
-        ).fetchone()
-
-        if student is None:
-
-            students = conn.execute(
-                "SELECT * FROM students"
-            ).fetchall()
-
-            conn.close()
-
-            return render_template(
-                "academic.html",
-                students=students,
-                error="Please select a valid student."
-            )
-
-        conn.execute("""
-            INSERT INTO academic_performance
-            (student_id, semester, cgpa, percentage, backlogs)
-
-            VALUES (?, ?, ?, ?, ?)
-
-            ON CONFLICT(student_id) DO UPDATE SET
-                semester = excluded.semester,
-                cgpa = excluded.cgpa,
-                percentage = excluded.percentage,
-                backlogs = excluded.backlogs
-
-        """, (
-            student_id,
-            semester,
-            cgpa,
-            percentage,
-            backlogs
-        ))
-
-        conn.commit()
-        conn.close()
-
-        return redirect(url_for("academic", success="saved"))
-
-    students = conn.execute(
-        "SELECT * FROM students ORDER BY name"
-    ).fetchall()
+    students = conn.execute("""
+        SELECT * FROM students ORDER BY name
+    """).fetchall()
 
     conn.close()
 
-    success = request.args.get("success")
-
-    return render_template(
-        "academic.html",
-        students=students,
-        success=(
-            "Academic Details Saved Successfully!"
-            if success == "saved" else None
-        )
-    )
+    return render_template("academic.html", students=students)
 
 
-# AI Career Recommendation
+# Career recommendation
 @app.route("/recommend", methods=["GET", "POST"])
 def recommend():
-
     conn = get_db_connection()
 
-    students = conn.execute(
-        "SELECT * FROM students ORDER BY name"
-    ).fetchall()
-
-    recommendations = []
-    selected_student = None
-
-    if request.method == "POST":
-
-        student_id = request.form["student_id"]
-
-        selected_student = conn.execute(
-            "SELECT * FROM students WHERE id = ?",
-            (student_id,)
-        ).fetchone()
-
-        if selected_student:
-
-            recommendations = recommend_career(
-                selected_student["skills"],
-                selected_student["interests"]
-            )
+    students = conn.execute("""
+        SELECT * FROM students ORDER BY name
+    """).fetchall()
 
     conn.close()
+
+    if request.method == "POST":
+        student_id = request.form.get("student_id")
+
+        conn = get_db_connection()
+        student = conn.execute("""
+            SELECT * FROM students WHERE id = ?
+        """, (student_id,)).fetchone()
+        conn.close()
+
+        if student is None:
+            return "Student not found.", 404
+
+        result = recommend_career(
+            student["skills"],
+            student["interests"]
+        )
+
+        return render_template(
+            "recommend.html",
+            students=students,
+            result=result,
+            selected_student=student
+        )
 
     return render_template(
         "recommend.html",
         students=students,
-        recommendations=recommendations,
-        selected_student=selected_student
+        result=None,
+        selected_student=None
     )
 
 
-# Skill Gap Analysis
+# Skill gap analysis
 @app.route("/skill-gap", methods=["GET", "POST"])
 def skill_gap():
-
     conn = get_db_connection()
 
-    students = conn.execute(
-        "SELECT * FROM students ORDER BY name"
-    ).fetchall()
-
-    analysis = None
-    selected_student = None
-    selected_career = None
-
-    if request.method == "POST":
-
-        student_id = request.form["student_id"]
-        career_name = request.form["career"]
-
-        selected_student = conn.execute(
-            "SELECT * FROM students WHERE id = ?",
-            (student_id,)
-        ).fetchone()
-
-        if selected_student:
-
-            selected_career = career_name
-
-            analysis = analyze_skill_gap(
-                selected_student["skills"],
-                career_name
-            )
+    students = conn.execute("""
+        SELECT * FROM students ORDER BY name
+    """).fetchall()
 
     conn.close()
+
+    careers = career_data["career"].tolist()
+
+    if request.method == "POST":
+        student_id = request.form.get("student_id")
+        selected_career = request.form.get("career")
+
+        conn = get_db_connection()
+        student = conn.execute("""
+            SELECT * FROM students WHERE id = ?
+        """, (student_id,)).fetchone()
+        conn.close()
+
+        if student is None:
+            return "Student not found.", 404
+
+        result = analyze_skill_gap(
+            student["skills"],
+            selected_career
+        )
+
+        return render_template(
+            "skill_gap.html",
+            students=students,
+            careers=careers,
+            result=result,
+            selected_student=student
+        )
 
     return render_template(
         "skill_gap.html",
         students=students,
-        analysis=analysis,
-        selected_student=selected_student,
-        selected_career=selected_career,
-        careers=career_data["career"].tolist()
+        careers=careers,
+        result=None,
+        selected_student=None
     )
 
-# Skill Development and Learning Resources
+
+# Learning resources
 @app.route("/learning")
 def learning():
-
     return render_template("learning.html")
 
-# Placement Eligibility Prediction
+
+# Placement prediction
 @app.route("/placement", methods=["GET", "POST"])
 def placement():
-
     conn = get_db_connection()
 
-    students = conn.execute(
-        "SELECT * FROM students ORDER BY name"
-    ).fetchall()
-
-    result = None
-    selected_student = None
-
-    if request.method == "POST":
-
-        student_id = request.form["student_id"]
-
-        selected_student = conn.execute(
-            "SELECT * FROM students WHERE id = ?",
-            (student_id,)
-        ).fetchone()
-
-        academic = conn.execute(
-            """SELECT * FROM academic_performance
-               WHERE student_id = ?
-               ORDER BY id DESC LIMIT 1""",
-            (student_id,)
-        ).fetchone()
-
-        if academic:
-
-            cgpa = float(academic["cgpa"])
-            percentage = float(academic["percentage"])
-            backlogs = int(academic["backlogs"])
-
-            if cgpa >= 6.0 and percentage >= 60 and backlogs == 0:
-                message = "Eligible for Placement"
-            else:
-                message = "Not Eligible for Placement"
-
-            result = {
-                "cgpa": cgpa,
-                "percentage": percentage,
-                "backlogs": backlogs,
-                "message": message
-            }
-
-        else:
-            result = {
-                "message": "Academic details not available."
-            }
+    students = conn.execute("""
+        SELECT
+            students.*,
+            academic_performance.semester,
+            academic_performance.cgpa,
+            academic_performance.percentage,
+            academic_performance.backlogs
+        FROM students
+        LEFT JOIN academic_performance
+        ON students.id = academic_performance.student_id
+        ORDER BY students.name
+    """).fetchall()
 
     conn.close()
+
+    if request.method == "POST":
+        student_id = request.form.get("student_id")
+
+        conn = get_db_connection()
+        student = conn.execute("""
+            SELECT
+                students.*,
+                academic_performance.semester,
+                academic_performance.cgpa,
+                academic_performance.percentage,
+                academic_performance.backlogs
+            FROM students
+            LEFT JOIN academic_performance
+            ON students.id = academic_performance.student_id
+            WHERE students.id = ?
+        """, (student_id,)).fetchone()
+
+        conn.close()
+
+        if student is None:
+            return "Student not found.", 404
+
+        if student["cgpa"] is None:
+            return "Please add academic details for this student first.", 400
+
+        # Basic placement eligibility estimate
+        eligible = (
+            student["cgpa"] >= 6.0
+            and student["backlogs"] == 0
+        )
+
+        result = (
+            "Eligible for Placement"
+            if eligible
+            else "Needs Improvement"
+        )
+
+        return render_template(
+            "placement.html",
+            students=students,
+            result=result,
+            selected_student=student
+        )
 
     return render_template(
         "placement.html",
         students=students,
-        result=result,
-        selected_student=selected_student
+        result=None,
+        selected_student=None
     )
 
-# Placement Dashboard and Reports
+
+# Placement report
 @app.route("/placement-report")
 def placement_report():
-
     conn = get_db_connection()
 
-    students = conn.execute("""
+    report = conn.execute("""
         SELECT
-            s.name,
-            a.cgpa,
-            a.percentage,
-            a.backlogs
-        FROM students s
-        LEFT JOIN academic_performance a
-        ON a.id = (
-            SELECT id
-            FROM academic_performance
-            WHERE student_id = s.id
-            ORDER BY id DESC
-            LIMIT 1
-        )
-        ORDER BY s.name
+            students.id,
+            students.name,
+            students.email,
+            students.department,
+            students.year,
+            students.skills,
+            students.interests,
+            academic_performance.semester,
+            academic_performance.cgpa,
+            academic_performance.percentage,
+            academic_performance.backlogs
+        FROM students
+        LEFT JOIN academic_performance
+        ON students.id = academic_performance.student_id
+        ORDER BY students.id DESC
     """).fetchall()
-
-    reports = []
-
-    for student in students:
-
-        if student["cgpa"] is not None:
-
-            cgpa = float(student["cgpa"])
-            percentage = float(student["percentage"])
-            backlogs = int(student["backlogs"])
-
-            eligible = (
-                cgpa >= 6.0
-                and percentage >= 60
-                and backlogs == 0
-            )
-
-        else:
-            cgpa = "Not Added"
-            percentage = "Not Added"
-            backlogs = "Not Added"
-            eligible = False
-
-        reports.append({
-            "name": student["name"],
-            "cgpa": cgpa,
-            "percentage": percentage,
-            "backlogs": backlogs,
-            "eligible": eligible
-        })
 
     conn.close()
 
-    return render_template(
-        "placement_report.html",
-        reports=reports
-    )
+    return render_template("placement_report.html", report=report)
 
-# Download Placement Report as CSV
+
+# Download placement report as CSV
 @app.route("/download-placement-report")
 def download_placement_report():
-
     conn = get_db_connection()
 
-    students = conn.execute("""
+    report = conn.execute("""
         SELECT
-            s.name,
-            a.cgpa,
-            a.percentage,
-            a.backlogs
-        FROM students s
-        LEFT JOIN academic_performance a
-        ON a.student_id = s.id
-        ORDER BY s.name
+            students.id,
+            students.name,
+            students.email,
+            students.department,
+            students.year,
+            students.skills,
+            students.interests,
+            academic_performance.semester,
+            academic_performance.cgpa,
+            academic_performance.percentage,
+            academic_performance.backlogs
+        FROM students
+        LEFT JOIN academic_performance
+        ON students.id = academic_performance.student_id
+        ORDER BY students.id DESC
     """).fetchall()
 
     conn.close()
@@ -466,53 +415,42 @@ def download_placement_report():
     writer = csv.writer(output)
 
     writer.writerow([
-        "Student Name",
+        "Student ID",
+        "Name",
+        "Email",
+        "Department",
+        "Year",
+        "Skills",
+        "Interests",
+        "Semester",
         "CGPA",
         "Percentage",
-        "Backlogs",
-        "Eligibility"
+        "Backlogs"
     ])
 
-    for student in students:
-
-        if student["cgpa"] is not None:
-
-            cgpa = float(student["cgpa"])
-            percentage = float(student["percentage"])
-            backlogs = int(student["backlogs"])
-
-            if cgpa >= 6.0 and percentage >= 60 and backlogs == 0:
-                eligibility = "Eligible"
-            else:
-                eligibility = "Not Eligible"
-
-        else:
-            cgpa = "Not Added"
-            percentage = "Not Added"
-            backlogs = "Not Added"
-            eligibility = "Not Eligible"
-
+    for row in report:
         writer.writerow([
-            student["name"],
-            cgpa,
-            percentage,
-            backlogs,
-            eligibility
+            row["id"],
+            row["name"],
+            row["email"],
+            row["department"],
+            row["year"],
+            row["skills"],
+            row["interests"],
+            row["semester"],
+            row["cgpa"],
+            row["percentage"],
+            row["backlogs"]
         ])
 
-    response = make_response("\ufeff" + output.getvalue())
-
+    response = make_response(output.getvalue())
     response.headers["Content-Disposition"] = (
         "attachment; filename=placement_report.csv"
     )
-
-    response.headers["Content-Type"] = "text/csv; charset=utf-8"
+    response.headers["Content-Type"] = "text/csv"
 
     return response
 
-# Run Application
+
 if __name__ == "__main__":
-
-    create_table()
-
     app.run(debug=True)
