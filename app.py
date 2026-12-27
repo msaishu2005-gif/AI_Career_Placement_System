@@ -65,7 +65,7 @@ def create_table():
     conn.close()
 
 
-# Ensure tables exist before handling requests
+# Ensure tables exist
 create_table()
 
 
@@ -78,7 +78,9 @@ def home():
 # Student registration
 @app.route("/register", methods=["GET", "POST"])
 def register():
+
     if request.method == "POST":
+
         name = request.form.get("name", "").strip()
         email = request.form.get("email", "").strip()
         department = request.form.get("department", "").strip()
@@ -90,6 +92,7 @@ def register():
             return "Please fill in all fields.", 400
 
         conn = get_db_connection()
+
         conn.execute("""
             INSERT INTO students
             (name, email, department, year, skills, interests)
@@ -107,6 +110,7 @@ def register():
 # Dashboard
 @app.route("/dashboard")
 def dashboard():
+
     conn = get_db_connection()
 
     students = conn.execute("""
@@ -124,26 +128,38 @@ def dashboard():
 
     conn.close()
 
-    return render_template("dashboard.html", students=students)
+    return render_template(
+        "dashboard.html",
+        students=students
+    )
 
 
 # Academic performance
 @app.route("/academic", methods=["GET", "POST"])
 def academic():
+
     conn = get_db_connection()
 
     if request.method == "POST":
+
         student_id = request.form.get("student_id")
         semester = request.form.get("semester")
         cgpa = request.form.get("cgpa")
         percentage = request.form.get("percentage")
         backlogs = request.form.get("backlogs")
 
-        if not all([student_id, semester, cgpa, percentage, backlogs]):
+        if not all([
+            student_id,
+            semester,
+            cgpa,
+            percentage,
+            backlogs
+        ]):
             conn.close()
             return "Please fill in all fields.", 400
 
         try:
+
             cgpa = float(cgpa)
             percentage = float(percentage)
             backlogs = int(backlogs)
@@ -167,7 +183,13 @@ def academic():
                     cgpa = excluded.cgpa,
                     percentage = excluded.percentage,
                     backlogs = excluded.backlogs
-            """, (student_id, semester, cgpa, percentage, backlogs))
+            """, (
+                student_id,
+                semester,
+                cgpa,
+                percentage,
+                backlogs
+            ))
 
             conn.commit()
             conn.close()
@@ -175,7 +197,9 @@ def academic():
             return redirect(url_for("dashboard"))
 
         except (ValueError, sqlite3.Error) as error:
+
             conn.close()
+
             return f"Error saving academic details: {error}", 400
 
     students = conn.execute("""
@@ -184,13 +208,16 @@ def academic():
 
     conn.close()
 
-    return render_template("academic.html", students=students)
-
+    return render_template(
+        "academic.html",
+        students=students
+    )
 
 
 # Career recommendation
 @app.route("/recommend", methods=["GET", "POST"])
 def recommend():
+
     conn = get_db_connection()
 
     students = conn.execute("""
@@ -203,6 +230,7 @@ def recommend():
     selected_student = None
 
     if request.method == "POST":
+
         student_id = request.form.get("student_id")
 
         conn = get_db_connection()
@@ -227,6 +255,7 @@ def recommend():
         recommendations=recommendations,
         selected_student=selected_student
     )
+
 
 # Skill gap analysis
 @app.route("/skill-gap", methods=["GET", "POST"])
@@ -276,15 +305,17 @@ def skill_gap():
         selected_career=selected_career
     )
 
+
 # Learning resources
 @app.route("/learning")
 def learning():
     return render_template("learning.html")
 
 
-# Placement prediction
+# Placement eligibility prediction
 @app.route("/placement", methods=["GET", "POST"])
 def placement():
+
     conn = get_db_connection()
 
     students = conn.execute("""
@@ -302,11 +333,16 @@ def placement():
 
     conn.close()
 
+    result = None
+    selected_student = None
+
     if request.method == "POST":
+
         student_id = request.form.get("student_id")
 
         conn = get_db_connection()
-        student = conn.execute("""
+
+        selected_student = conn.execute("""
             SELECT
                 students.*,
                 academic_performance.semester,
@@ -321,42 +357,40 @@ def placement():
 
         conn.close()
 
-        if student is None:
+        if selected_student is None:
             return "Student not found.", 404
 
-        if student["cgpa"] is None:
-            return "Please add academic details for this student first.", 400
+        if selected_student["cgpa"] is None:
+            return "Please add academic details first.", 400
 
-        # Basic placement eligibility estimate
         eligible = (
-            student["cgpa"] >= 6.0
-            and student["backlogs"] == 0
+            selected_student["cgpa"] >= 6.0
+            and selected_student["backlogs"] == 0
         )
 
-        result = (
-            "Eligible for Placement"
-            if eligible
-            else "Needs Improvement"
-        )
-
-        return render_template(
-            "placement.html",
-            students=students,
-            result=result,
-            selected_student=student
-        )
+        result = {
+            "cgpa": selected_student["cgpa"],
+            "percentage": selected_student["percentage"],
+            "backlogs": selected_student["backlogs"],
+            "message": (
+                "Eligible for Placement"
+                if eligible
+                else "Needs Improvement"
+            )
+        }
 
     return render_template(
         "placement.html",
         students=students,
-        result=None,
-        selected_student=None
+        result=result,
+        selected_student=selected_student
     )
 
 
 # Placement report
 @app.route("/placement-report")
 def placement_report():
+
     conn = get_db_connection()
 
     report = conn.execute("""
@@ -380,12 +414,16 @@ def placement_report():
 
     conn.close()
 
-    return render_template("placement_report.html", report=report)
+    return render_template(
+        "placement_report.html",
+        report=report
+    )
 
 
 # Download placement report as CSV
 @app.route("/download-placement-report")
 def download_placement_report():
+
     conn = get_db_connection()
 
     report = conn.execute("""
@@ -427,6 +465,7 @@ def download_placement_report():
     ])
 
     for row in report:
+
         writer.writerow([
             row["id"],
             row["name"],
@@ -442,9 +481,11 @@ def download_placement_report():
         ])
 
     response = make_response(output.getvalue())
+
     response.headers["Content-Disposition"] = (
         "attachment; filename=placement_report.csv"
     )
+
     response.headers["Content-Type"] = "text/csv"
 
     return response
