@@ -187,6 +187,7 @@ def academic():
     return render_template("academic.html", students=students)
 
 
+
 # Career recommendation
 @app.route("/recommend", methods=["GET", "POST"])
 def recommend():
@@ -198,37 +199,34 @@ def recommend():
 
     conn.close()
 
+    recommendations = None
+    selected_student = None
+
     if request.method == "POST":
         student_id = request.form.get("student_id")
 
         conn = get_db_connection()
-        student = conn.execute("""
+
+        selected_student = conn.execute("""
             SELECT * FROM students WHERE id = ?
         """, (student_id,)).fetchone()
+
         conn.close()
 
-        if student is None:
+        if selected_student is None:
             return "Student not found.", 404
 
-        result = recommend_career(
-            student["skills"],
-            student["interests"]
-        )
-
-        return render_template(
-            "recommend.html",
-            students=students,
-            result=result,
-            selected_student=student
+        recommendations = recommend_career(
+            selected_student["skills"],
+            selected_student["interests"]
         )
 
     return render_template(
         "recommend.html",
         students=students,
-        result=None,
-        selected_student=None
+        recommendations=recommendations,
+        selected_student=selected_student
     )
-
 
 # Skill gap analysis
 @app.route("/skill-gap", methods=["GET", "POST"])
