@@ -231,6 +231,7 @@ def recommend():
 # Skill gap analysis
 @app.route("/skill-gap", methods=["GET", "POST"])
 def skill_gap():
+
     conn = get_db_connection()
 
     students = conn.execute("""
@@ -241,40 +242,39 @@ def skill_gap():
 
     careers = career_data["career"].tolist()
 
+    result = None
+    selected_student = None
+    selected_career = None
+
     if request.method == "POST":
+
         student_id = request.form.get("student_id")
         selected_career = request.form.get("career")
 
         conn = get_db_connection()
-        student = conn.execute("""
+
+        selected_student = conn.execute("""
             SELECT * FROM students WHERE id = ?
         """, (student_id,)).fetchone()
+
         conn.close()
 
-        if student is None:
+        if selected_student is None:
             return "Student not found.", 404
 
         result = analyze_skill_gap(
-            student["skills"],
+            selected_student["skills"],
             selected_career
-        )
-
-        return render_template(
-            "skill_gap.html",
-            students=students,
-            careers=careers,
-            result=result,
-            selected_student=student
         )
 
     return render_template(
         "skill_gap.html",
         students=students,
         careers=careers,
-        result=None,
-        selected_student=None
+        result=result,
+        selected_student=selected_student,
+        selected_career=selected_career
     )
-
 
 # Learning resources
 @app.route("/learning")

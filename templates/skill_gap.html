@@ -1,7 +1,9 @@
+
 <!DOCTYPE html>
 <html>
 <head>
     <title>Skill Gap Analysis</title>
+
     <link rel="stylesheet"
     href="{{ url_for('static', filename='style.css') }}">
 </head>
@@ -56,19 +58,22 @@
 
     </form>
 
-    {% if analysis %}
+    {% if result %}
 
         <h2>Skill Gap Results for {{ selected_student.name }}</h2>
+
         <h3>Selected Career: {{ selected_career }}</h3>
 
         <h3>Required Skills</h3>
-        {% for skill in analysis.required_skills %}
+
+        {% for skill in result.required_skills %}
             <p>{{ skill }}</p>
         {% endfor %}
 
         <h3>Matched Skills</h3>
-        {% if analysis.matched_skills %}
-            {% for skill in analysis.matched_skills %}
+
+        {% if result.matched_skills %}
+            {% for skill in result.matched_skills %}
                 <p style="color:green;">✓ {{ skill }}</p>
             {% endfor %}
         {% else %}
@@ -76,8 +81,9 @@
         {% endif %}
 
         <h3>Missing Skills</h3>
-        {% if analysis.missing_skills %}
-            {% for skill in analysis.missing_skills %}
+
+        {% if result.missing_skills %}
+            {% for skill in result.missing_skills %}
                 <p style="color:red;">✗ {{ skill }}</p>
             {% endfor %}
         {% else %}
@@ -88,11 +94,17 @@
 
     <br>
 
-    <a href="/recommend" class="btn">Career Recommendation</a>
+    <a href="/recommend" class="btn">
+        Career Recommendation
+    </a>
+
     <a href="/learning" class="btn">
         Skill Development Resources
     </a>
-    <a href="/dashboard" class="btn">Back to Dashboard</a>
+
+    <a href="/dashboard" class="btn">
+        Back to Dashboard
+    </a>
 
 </div>
 
